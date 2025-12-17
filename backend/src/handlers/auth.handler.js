@@ -16,7 +16,7 @@ export const loginHandler = async (req, res, body) => {
 };
 
 export const registerStudentHandler = async (req, res, body) => {
-  if (!body?.email || !body?.password || !body?.fullName) {
+  if (!body?.email || !body?.password || !body?.studentName || !body?.dni || !body?.schoolId) {
     badRequest(res, 'Datos incompletos');
     return;
   }
@@ -24,9 +24,10 @@ export const registerStudentHandler = async (req, res, body) => {
     const result = await registerStudentCommand({
       email: body.email,
       password: body.password,
-      fullName: body.fullName,
+      studentName: body.studentName,
+      dni: body.dni,
+      schoolId: body.schoolId,
       phone: body.phone || null,
-      portfolioUrl: body.portfolioUrl || null,
     });
     created(res, result);
   } catch (error) {

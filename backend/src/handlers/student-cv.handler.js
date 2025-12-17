@@ -15,7 +15,6 @@ export const uploadCvHandler = async (req, res, body, studentId) => {
       studentId,
       buffer: body.raw,
       contentType: body.contentType,
-      actorId: req.user?.sub,
     });
     created(res, { location: result.filePath });
   } catch (error) {

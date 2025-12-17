@@ -16,6 +16,6 @@ export const loginCommand = async ({ email, password }) => {
   if (!verifyPassword(password, user.password_hash)) {
     throw new Error('Invalid credentials');
   }
-  const token = generateToken({ sub: user.id, role: user.role, ownerId: user.owner_id });
-  return { token, role: user.role, ownerId: user.owner_id };
+  const token = generateToken({ sub: user.user_id, role: user.role_name, ownerId: user.owner_id });
+  return { token, role: user.role_name, ownerId: user.owner_id };
 };

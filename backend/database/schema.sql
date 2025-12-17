@@ -1,227 +1,300 @@
--- VincuLab normalized schema (CQRS: write and read models)
--- Follows the provided ERD with strict FK relations and history/transition tracking
+-- =====================================================
+-- VINCULAB - FINAL SCHEMA (CQRS / 3FN / BCNF)
+-- Adapted to strict atomic contact data and separated read models
+-- =====================================================
 
 DROP DATABASE IF EXISTS vinculab;
-CREATE DATABASE vinculab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE vinculab
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
 USE vinculab;
 
--- === Security / catalogues ===
+-- =====================================================
+-- CORE SECURITY
+-- =====================================================
+
 CREATE TABLE users (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  password_hash VARCHAR(190) NOT NULL,
-  role ENUM('STUDENT','COMPANY','SCHOOL') NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+  user_id INT AUTO_INCREMENT PRIMARY KEY,
+  password_hash VARCHAR(255) NOT NULL
+) ENGINE=InnoDB;
 
-CREATE TABLE statuses (
-  id SMALLINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  domain ENUM('OFFER','APPLICATION','VERIFICATION') NOT NULL,
-  code VARCHAR(64) NOT NULL,
-  name VARCHAR(128) NOT NULL,
-  UNIQUE KEY uk_status_domain_code (domain, code)
-);
+CREATE TABLE roles (
+  role_id INT AUTO_INCREMENT PRIMARY KEY,
+  role_name VARCHAR(50) NOT NULL UNIQUE
+) ENGINE=InnoDB;
 
-CREATE TABLE status_transitions (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  domain ENUM('OFFER','APPLICATION','VERIFICATION') NOT NULL,
-  from_status SMALLINT UNSIGNED NOT NULL,
-  to_status SMALLINT UNSIGNED NOT NULL,
-  CONSTRAINT fk_transition_from FOREIGN KEY (from_status) REFERENCES statuses(id),
-  CONSTRAINT fk_transition_to FOREIGN KEY (to_status) REFERENCES statuses(id),
-  UNIQUE KEY uk_transition (domain, from_status, to_status)
-);
+CREATE TABLE user_roles (
+  user_id INT NOT NULL,
+  role_id INT NOT NULL,
+  PRIMARY KEY (user_id, role_id),
+  FOREIGN KEY (user_id) REFERENCES users(user_id),
+  FOREIGN KEY (role_id) REFERENCES roles(role_id)
+) ENGINE=InnoDB;
 
--- === Actors ===
+-- =====================================================
+-- CONTACT DATA (ATOMIC)
+-- =====================================================
+
+CREATE TABLE user_emails (
+  user_id INT NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  PRIMARY KEY (user_id, email),
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE user_phones (
+  user_id INT NOT NULL,
+  phone VARCHAR(30) NOT NULL,
+  PRIMARY KEY (user_id, phone),
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE user_addresses (
+  user_id INT NOT NULL,
+  address VARCHAR(255) NOT NULL,
+  PRIMARY KEY (user_id, address),
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- ACTORS
+-- =====================================================
+
 CREATE TABLE schools (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
-  name VARCHAR(255) NOT NULL,
-  contact_name VARCHAR(255),
-  phone VARCHAR(32),
-  website VARCHAR(512),
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_schools_user FOREIGN KEY (user_id) REFERENCES users(id)
-);
+  school_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  school_name VARCHAR(255) NOT NULL,
+  director_name VARCHAR(255) NOT NULL,
+  cue VARCHAR(100) NOT NULL UNIQUE,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
 
 CREATE TABLE companies (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
-  name VARCHAR(255) NOT NULL,
-  contact_name VARCHAR(255),
-  phone VARCHAR(32),
-  website VARCHAR(512),
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_companies_user FOREIGN KEY (user_id) REFERENCES users(id)
-);
+  company_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  company_name VARCHAR(255) NOT NULL,
+  cuit VARCHAR(50) NOT NULL UNIQUE,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
 
 CREATE TABLE students (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
-  full_name VARCHAR(255) NOT NULL,
-  phone VARCHAR(32),
-  headline VARCHAR(255),
-  bio TEXT,
-  portfolio_url VARCHAR(512),
-  cv_path VARCHAR(512),
-  school_id BIGINT UNSIGNED NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_students_user FOREIGN KEY (user_id) REFERENCES users(id),
-  CONSTRAINT fk_students_school FOREIGN KEY (school_id) REFERENCES schools(id)
-);
+  student_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  student_name VARCHAR(255) NOT NULL,
+  dni VARCHAR(50) NOT NULL UNIQUE,
+  school_id INT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(user_id),
+  FOREIGN KEY (school_id) REFERENCES schools(school_id)
+) ENGINE=InnoDB;
 
--- === Offers (WRITE) ===
+-- =====================================================
+-- SKILLS
+-- =====================================================
+
+CREATE TABLE students_skills (
+  student_id INT NOT NULL,
+  skill VARCHAR(100) NOT NULL,
+  PRIMARY KEY (student_id, skill),
+  FOREIGN KEY (student_id) REFERENCES students(student_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- CURRICULUM
+-- =====================================================
+
+CREATE TABLE curriculum (
+  curriculum_id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL UNIQUE,
+  cv_path VARCHAR(255) NOT NULL,
+  FOREIGN KEY (student_id) REFERENCES students(student_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- STATUSES
+-- =====================================================
+
+CREATE TABLE statuses (
+  status_id INT AUTO_INCREMENT PRIMARY KEY,
+  status_name VARCHAR(50) NOT NULL,
+  status_category VARCHAR(50) NOT NULL,
+  UNIQUE (status_name, status_category)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- OFFERS (WRITE)
+-- =====================================================
+
 CREATE TABLE offers (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  company_id BIGINT UNSIGNED NOT NULL,
-  title VARCHAR(255) NOT NULL,
+  offer_id INT AUTO_INCREMENT PRIMARY KEY,
+  company_id INT NOT NULL,
+  title VARCHAR(100) NOT NULL,
   description TEXT NOT NULL,
-  location VARCHAR(255),
-  salary_min DECIMAL(12,2),
-  salary_max DECIMAL(12,2),
-  status_id SMALLINT UNSIGNED NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_offers_company FOREIGN KEY (company_id) REFERENCES companies(id),
-  CONSTRAINT fk_offers_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  INDEX idx_offers_company (company_id),
-  INDEX idx_offers_status (status_id)
-);
+  salary_range VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (company_id) REFERENCES companies(company_id)
+) ENGINE=InnoDB;
 
-CREATE TABLE offers_history (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  offer_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  changed_by BIGINT UNSIGNED NOT NULL,
-  note VARCHAR(512),
-  CONSTRAINT fk_offer_history_offer FOREIGN KEY (offer_id) REFERENCES offers(id),
-  CONSTRAINT fk_offer_history_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  CONSTRAINT fk_offer_history_user FOREIGN KEY (changed_by) REFERENCES users(id),
-  INDEX idx_offer_history_offer (offer_id)
-);
+CREATE TABLE offers_requirements (
+  offer_id INT NOT NULL,
+  requirement TEXT NOT NULL,
+  PRIMARY KEY (offer_id, requirement(100)),
+  FOREIGN KEY (offer_id) REFERENCES offers(offer_id)
+) ENGINE=InnoDB;
 
--- === Applications (WRITE) ===
+CREATE TABLE offer_history (
+  offer_history_id INT AUTO_INCREMENT PRIMARY KEY,
+  offer_id INT NOT NULL,
+  new_status_id INT NOT NULL,
+  changed_by_user_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reason VARCHAR(255) NOT NULL,
+  FOREIGN KEY (offer_id) REFERENCES offers(offer_id),
+  FOREIGN KEY (new_status_id) REFERENCES statuses(status_id),
+  FOREIGN KEY (changed_by_user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE offer_transition (
+  offer_transition_id INT AUTO_INCREMENT PRIMARY KEY,
+  origin_status_id INT NOT NULL,
+  destination_status_id INT NOT NULL,
+  action_name VARCHAR(100) NOT NULL,
+  FOREIGN KEY (origin_status_id) REFERENCES statuses(status_id),
+  FOREIGN KEY (destination_status_id) REFERENCES statuses(status_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- APPLICATIONS (WRITE)
+-- =====================================================
+
 CREATE TABLE applications (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  offer_id BIGINT UNSIGNED NOT NULL,
-  student_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  cover_letter TEXT,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_app_offer FOREIGN KEY (offer_id) REFERENCES offers(id),
-  CONSTRAINT fk_app_student FOREIGN KEY (student_id) REFERENCES students(id),
-  CONSTRAINT fk_app_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  UNIQUE KEY uk_app_student_offer (offer_id, student_id),
-  INDEX idx_app_status (status_id)
-);
+  application_id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  offer_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (student_id, offer_id),
+  FOREIGN KEY (student_id) REFERENCES students(student_id),
+  FOREIGN KEY (offer_id) REFERENCES offers(offer_id)
+) ENGINE=InnoDB;
 
-CREATE TABLE applications_history (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  application_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  changed_by BIGINT UNSIGNED NOT NULL,
-  note VARCHAR(512),
-  CONSTRAINT fk_app_hist_app FOREIGN KEY (application_id) REFERENCES applications(id),
-  CONSTRAINT fk_app_hist_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  CONSTRAINT fk_app_hist_user FOREIGN KEY (changed_by) REFERENCES users(id),
-  INDEX idx_app_hist_app (application_id)
-);
+CREATE TABLE application_history (
+  application_history_id INT AUTO_INCREMENT PRIMARY KEY,
+  application_id INT NOT NULL,
+  new_status_id INT NOT NULL,
+  changed_by_user_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (application_id) REFERENCES applications(application_id),
+  FOREIGN KEY (new_status_id) REFERENCES statuses(status_id),
+  FOREIGN KEY (changed_by_user_id) REFERENCES users(user_id)
+) ENGINE=InnoDB;
 
--- === Verifications (WRITE) ===
-CREATE TABLE verifications (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  student_id BIGINT UNSIGNED NOT NULL,
-  school_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  note VARCHAR(512),
-  CONSTRAINT fk_verif_student FOREIGN KEY (student_id) REFERENCES students(id),
-  CONSTRAINT fk_verif_school FOREIGN KEY (school_id) REFERENCES schools(id),
-  CONSTRAINT fk_verif_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  UNIQUE KEY uk_verif_student_school (student_id, school_id),
-  INDEX idx_verif_status (status_id)
-);
+CREATE TABLE application_transition (
+  application_transition_id INT AUTO_INCREMENT PRIMARY KEY,
+  origin_status_id INT NOT NULL,
+  destination_status_id INT NOT NULL,
+  FOREIGN KEY (origin_status_id) REFERENCES statuses(status_id),
+  FOREIGN KEY (destination_status_id) REFERENCES statuses(status_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- VERIFICATIONS
+-- =====================================================
+
+CREATE TABLE verifications_students (
+  verification_id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  verified BOOLEAN NOT NULL,
+  FOREIGN KEY (student_id) REFERENCES students(student_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE verifications_school (
+  verification_id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  verified BOOLEAN NOT NULL,
+  FOREIGN KEY (school_id) REFERENCES schools(school_id)
+) ENGINE=InnoDB;
 
 CREATE TABLE verifications_history (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  verification_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  changed_by BIGINT UNSIGNED NOT NULL,
-  note VARCHAR(512),
-  CONSTRAINT fk_verif_hist_verif FOREIGN KEY (verification_id) REFERENCES verifications(id),
-  CONSTRAINT fk_verif_hist_status FOREIGN KEY (status_id) REFERENCES statuses(id),
-  CONSTRAINT fk_verif_hist_user FOREIGN KEY (changed_by) REFERENCES users(id),
-  INDEX idx_verif_hist_verif (verification_id)
-);
+  verification_history_id INT AUTO_INCREMENT PRIMARY KEY,
+  verification_id INT NOT NULL,
+  new_status_id INT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (verification_id) REFERENCES verifications_students(verification_id),
+  FOREIGN KEY (new_status_id) REFERENCES statuses(status_id)
+) ENGINE=InnoDB;
 
--- === READ MODELS (materialized) ===
+CREATE TABLE verifications_transition (
+  verification_transition_id INT AUTO_INCREMENT PRIMARY KEY,
+  origin_status_id INT NOT NULL,
+  destination_status_id INT NOT NULL,
+  FOREIGN KEY (origin_status_id) REFERENCES statuses(status_id),
+  FOREIGN KEY (destination_status_id) REFERENCES statuses(status_id)
+) ENGINE=InnoDB;
+
+-- =====================================================
+-- READ MODELS (CQRS)
+-- =====================================================
+
 CREATE TABLE offers_read (
-  offer_id BIGINT UNSIGNED PRIMARY KEY,
-  company_id BIGINT UNSIGNED NOT NULL,
-  title VARCHAR(255) NOT NULL,
+  offer_id INT PRIMARY KEY,
+  title VARCHAR(100) NOT NULL,
   description TEXT NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  created_at DATETIME NOT NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_offers_read_company (company_id),
-  INDEX idx_offers_read_status (status_id)
-);
+  salary_range VARCHAR(50) NOT NULL,
+  company_name VARCHAR(255) NOT NULL,
+  status_name VARCHAR(50) NOT NULL,
+  created_at TIMESTAMP NOT NULL
+) ENGINE=InnoDB;
 
 CREATE TABLE applications_read (
-  application_id BIGINT UNSIGNED PRIMARY KEY,
-  offer_id BIGINT UNSIGNED NOT NULL,
-  student_id BIGINT UNSIGNED NOT NULL,
-  status_id SMALLINT UNSIGNED NOT NULL,
-  created_at DATETIME NOT NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_apps_read_offer (offer_id),
-  INDEX idx_apps_read_student (student_id),
-  INDEX idx_apps_read_status (status_id)
-);
+  application_id INT PRIMARY KEY,
+  student_id INT NOT NULL,
+  offer_id INT NOT NULL,
+  offer_title VARCHAR(100) NOT NULL,
+  company_id INT NOT NULL,
+  status_name VARCHAR(50) NOT NULL,
+  applied_at TIMESTAMP NOT NULL,
+  last_updated TIMESTAMP NOT NULL
+) ENGINE=InnoDB;
 
 CREATE TABLE student_profile_read (
-  student_id BIGINT UNSIGNED PRIMARY KEY,
-  full_name VARCHAR(255) NOT NULL,
-  email VARCHAR(255) NOT NULL,
-  phone VARCHAR(32),
-  headline VARCHAR(255),
-  bio TEXT,
-  portfolio_url VARCHAR(512),
-  cv_path VARCHAR(512),
-  verification_status VARCHAR(64) NOT NULL DEFAULT 'UNVERIFIED',
-  school_id BIGINT UNSIGNED NULL,
-  cv_uploaded_at DATETIME,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_student_profile_status (verification_status)
-);
+  student_id INT PRIMARY KEY,
+  student_name VARCHAR(255) NOT NULL,
+  dni VARCHAR(50) NOT NULL,
+  school_name VARCHAR(255) NOT NULL,
+  skills TEXT NOT NULL,
+  verified BOOLEAN NOT NULL,
+  cv_path VARCHAR(255) NOT NULL
+) ENGINE=InnoDB;
 
--- === Seeds ===
-INSERT INTO statuses (domain, code, name) VALUES
-  ('OFFER', 'DRAFT', 'Borrador'),
-  ('OFFER', 'PUBLISHED', 'Publicada'),
-  ('OFFER', 'CLOSED', 'Cerrada'),
-  ('APPLICATION', 'PENDING', 'Pendiente'),
-  ('APPLICATION', 'REVIEW', 'En revisión'),
-  ('APPLICATION', 'ACCEPTED', 'Aceptada'),
-  ('APPLICATION', 'REJECTED', 'Rechazada'),
-  ('VERIFICATION', 'PENDING', 'Pendiente'),
-  ('VERIFICATION', 'APPROVED', 'Aprobada'),
-  ('VERIFICATION', 'REJECTED', 'Rechazada');
+-- =====================================================
+-- SEEDS
+-- =====================================================
 
-INSERT INTO status_transitions (domain, from_status, to_status) VALUES
-  ('OFFER', (SELECT id FROM statuses WHERE domain='OFFER' AND code='DRAFT'), (SELECT id FROM statuses WHERE domain='OFFER' AND code='PUBLISHED')),
-  ('OFFER', (SELECT id FROM statuses WHERE domain='OFFER' AND code='PUBLISHED'), (SELECT id FROM statuses WHERE domain='OFFER' AND code='CLOSED')),
-  ('APPLICATION', (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='PENDING'), (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='REVIEW')),
-  ('APPLICATION', (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='REVIEW'), (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='ACCEPTED')),
-  ('APPLICATION', (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='REVIEW'), (SELECT id FROM statuses WHERE domain='APPLICATION' AND code='REJECTED')),
-  ('VERIFICATION', (SELECT id FROM statuses WHERE domain='VERIFICATION' AND code='PENDING'), (SELECT id FROM statuses WHERE domain='VERIFICATION' AND code='APPROVED')),
-  ('VERIFICATION', (SELECT id FROM statuses WHERE domain='VERIFICATION' AND code='PENDING'), (SELECT id FROM statuses WHERE domain='VERIFICATION' AND code='REJECTED'));
+INSERT INTO roles (role_name) VALUES ('STUDENT'), ('COMPANY'), ('SCHOOL');
+
+INSERT INTO statuses (status_name, status_category) VALUES
+  ('DRAFT', 'OFFER'),
+  ('PUBLISHED', 'OFFER'),
+  ('CLOSED', 'OFFER'),
+  ('PENDING', 'APPLICATION'),
+  ('REVIEW', 'APPLICATION'),
+  ('ACCEPTED', 'APPLICATION'),
+  ('REJECTED', 'APPLICATION'),
+  ('PENDING', 'VERIFICATION'),
+  ('APPROVED', 'VERIFICATION'),
+  ('REJECTED', 'VERIFICATION');
+
+INSERT INTO offer_transition (origin_status_id, destination_status_id, action_name) VALUES
+  ((SELECT status_id FROM statuses WHERE status_name='DRAFT' AND status_category='OFFER'), (SELECT status_id FROM statuses WHERE status_name='PUBLISHED' AND status_category='OFFER'), 'publish'),
+  ((SELECT status_id FROM statuses WHERE status_name='PUBLISHED' AND status_category='OFFER'), (SELECT status_id FROM statuses WHERE status_name='CLOSED' AND status_category='OFFER'), 'close');
+
+INSERT INTO application_transition (origin_status_id, destination_status_id) VALUES
+  ((SELECT status_id FROM statuses WHERE status_name='PENDING' AND status_category='APPLICATION'), (SELECT status_id FROM statuses WHERE status_name='REVIEW' AND status_category='APPLICATION')),
+  ((SELECT status_id FROM statuses WHERE status_name='REVIEW' AND status_category='APPLICATION'), (SELECT status_id FROM statuses WHERE status_name='ACCEPTED' AND status_category='APPLICATION')),
+  ((SELECT status_id FROM statuses WHERE status_name='REVIEW' AND status_category='APPLICATION'), (SELECT status_id FROM statuses WHERE status_name='REJECTED' AND status_category='APPLICATION'));
+
+INSERT INTO verifications_transition (origin_status_id, destination_status_id) VALUES
+  ((SELECT status_id FROM statuses WHERE status_name='PENDING' AND status_category='VERIFICATION'), (SELECT status_id FROM statuses WHERE status_name='APPROVED' AND status_category='VERIFICATION')),
+  ((SELECT status_id FROM statuses WHERE status_name='PENDING' AND status_category='VERIFICATION'), (SELECT status_id FROM statuses WHERE status_name='REJECTED' AND status_category='VERIFICATION'));
