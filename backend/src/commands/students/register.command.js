@@ -18,12 +18,12 @@ export const registerStudentCommand = async ({ email, password, fullName, phone,
     const salt = randomBytes(16).toString('hex');
     const passwordHash = `${salt}:${hashPassword(password, salt)}`;
 
-    const studentId = await insertStudent(conn, { fullName, phone, portfolioUrl });
-    await insertUser(conn, { email, passwordHash, role: 'STUDENT', ownerId: studentId });
+    const userId = await insertUser(conn, { email, passwordHash, role: 'STUDENT' });
+    const studentId = await insertStudent(conn, { userId, fullName, phone, portfolioUrl });
 
     await conn.commit();
     await triggerStudentRegistered({ studentId, fullName, email, portfolioUrl });
-    return { studentId };
+    return { studentId, userId };
   } catch (error) {
     await conn.rollback();
     throw error;

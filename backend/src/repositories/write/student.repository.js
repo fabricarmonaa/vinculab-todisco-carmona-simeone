@@ -1,7 +1,7 @@
-export const insertStudent = async (conn, { fullName, phone, portfolioUrl }) => {
+export const insertStudent = async (conn, { userId, fullName, phone, portfolioUrl, schoolId = null }) => {
   const [result] = await conn.execute(
-    'INSERT INTO students (full_name, phone, portfolio_url) VALUES (?, ?, ?)',
-    [fullName, phone, portfolioUrl],
+    'INSERT INTO students (user_id, full_name, phone, portfolio_url, school_id) VALUES (?, ?, ?, ?, ?)',
+    [userId, fullName, phone, portfolioUrl, schoolId],
   );
   return result.insertId;
 };
